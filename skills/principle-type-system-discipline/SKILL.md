@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Type System Discipline
 
+pstack skills named here live at `<pstack>/skills/<name>/SKILL.md`, where `<pstack>` is `${CLAUDE_PLUGIN_ROOT}`, and a principle named in bold is `principle-<name>`. Read a skill's file to run it, and never call the Skill tool for one. pstack skills are user-invoked only, and the user's pstack command already covers the skills it routes to.
+
 Make the compiler reject impossible states, mismatched primitives, and unhandled variants.
 
 - **Brand semantic primitives.** If two arguments share a primitive type but mean different things, give each its own type. Validate once at creation.

@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # Interrogate
 
+pstack skills named here live at `<pstack>/skills/<name>/SKILL.md`, where `<pstack>` is `${CLAUDE_PLUGIN_ROOT}`, and a principle named in bold is `principle-<name>`. Read a skill's file to run it, and never call the Skill tool for one. pstack skills are user-invoked only, and the user's pstack command already covers the skills it routes to.
+
 Adversaries try to break a change or a design. A finding survives only when a run proves it. Report the findings. Do not apply fixes.
 
 ## Frame
@@ -14,7 +16,7 @@ The scope is what the user names. Otherwise it is the branch diff from its merge
 
 ## Fan out
 
-Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in place of `arena runners`. Copy the scope's uncommitted changes into each worktree. Spawn each adversary as `generalPurpose`. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
+Run Phase A steps 3 and 4 and Phase B of the **arena** skill, with four changes. Read the `interrogate reviewers` line in place of `arena runners`. Copy the scope's uncommitted changes into each worktree. Spawn each Claude adversary as `general-purpose`. Run each OpenCode adversary without `--readonly`, since it writes repros in its own worktree. In place of the arena task and rationale, give each adversary the scope, the intent, and this brief:
 
 > Break this change. Prove each finding with a run against the real code, such as a failing test, a repro script, or command output that shows the wrong behavior. For a design or plan, run a prototype or probe the current tree. Keep repros in your own worktree. Report each finding with a title, the exact command, the output it printed, and the output the intent requires. Leave out anything you did not run. That covers style, naming, structure, and risks that need a future change to matter. No findings is a valid result.
 

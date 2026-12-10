@@ -1,68 +1,84 @@
-# pstack in Claude Code
+# pstack in Claude Code: port notes
 
-pstack skills use Cursor names. In Claude Code, read this file once per session, then map each Cursor name in a skill with the tables below. `<pstack>` means the folder that holds `skills/` and `docs/`. If a Cursor field has no row, drop it and say so. Never pass a field or value the tool schema rejects.
+This plugin is a one-time port of Cursor's pstack 0.15.51 (`cursor/plugins` at `d618077`) to a native Claude Code plugin. The skills already use Claude Code names, so no runtime mapping step is needed. This page records what changed, for a reader comparing the two or for an agent that meets a leftover Cursor name.
 
-## Tools
+`<pstack>` is the plugin root. Skills loaded by slash command see it as `${CLAUDE_PLUGIN_ROOT}`, which Claude Code replaces with the absolute path.
+
+## Layout
+
+| Cursor | This port |
+| --- | --- |
+| `.cursor-plugin/plugin.json`, root `plugin.json` | `.claude-plugin/plugin.json`, plus `.claude-plugin/marketplace.json` so the folder installs as the local marketplace `pstack-local` |
+| `skills/make-bot-ui/`, `automations/benny/` | Removed. Both need Cursor Automations. |
+| `scripts/opencode_seat.py` | New. Runs a non-Claude panel seat through OpenCode. |
+
+## Skills
 
 | Cursor | Claude Code |
 | --- | --- |
-| `Task` | `Agent` |
-| `AskQuestion` | `AskUserQuestion`. In `-p` mode it is absent, so ask in plain text. |
-| Open a todolist, or copy steps into the todolist tool | Use `TodoWrite` if the session offers it. Otherwise keep the list in your reply and update it at each phase. |
-| Run another pstack skill (`/name` or "the **name** skill") | `Read` `<pstack>/skills/<name>/SKILL.md` and follow it. The `Skill` tool refuses most pstack skills. When you tell the user to type it, write `/pstack:<name>`. |
-| `Grep`, `Glob` | `Bash` with `rg` when the session has no `Grep` or `Glob`. |
+| `/name` | `/pstack:name` |
+| "the **name** skill" run by another skill | Read `<pstack>/skills/<name>/SKILL.md`. Skills keep `disable-model-invocation: true`, so their descriptions stay out of every session's context. The Skill tool refuses them and says not to replicate them by other means, so a skill never calls the Skill tool for another one. It reads the file, because the user's pstack command already covers the skills it routes to. Each SKILL.md that names another skill says where it lives. |
+| Paths relative to a skill, `<skill dir>` | `${CLAUDE_SKILL_DIR}` in a SKILL.md. Playbooks and references, which are opened with Read, use `<pstack>/skills/<skill>/...`. |
+| Todolist tool | `TaskCreate` and `TaskUpdate`, or a checklist in the reply when the session has no task tool |
+| `AskQuestion` | `AskUserQuestion` |
+| Custom Modes | None. Start each task with `/pstack:poteto-mode`. |
+| Cursor's `/loop` | Claude Code's built-in `/loop` |
+| `/deslop` from `cursor-team-kit` | The built-in `simplify` skill |
+| `control-ui`, `control-cli` from `cursor-team-kit` | The project's `verify-*` skill, or the built-in `run` skill |
+| Cursor's built-in `create-skill` | A SKILL.md with `name` and `description` frontmatter, or the `skill-creator` skill when installed |
+| `.cursor/skills/`, `~/.cursor/skills/` | `.claude/skills/`, `~/.claude/skills/` |
+| `.cursor/rules/*.mdc` | `CLAUDE.md` or `.claude/rules/*.md` |
+| Transcripts in `~/.cursor/projects/<slug>/agent-transcripts/` | `~/.claude/projects/<slug>/<session-id>.jsonl` (under `$CLAUDE_CONFIG_DIR` when set). `<slug>` is the workspace path with every non-alphanumeric character turned into `-`. Subagent transcripts sit in `<slug>/<session-id>/subagents/`. |
 
-## Subagent fields
+## Subagents
 
 | Cursor | Claude Code |
 | --- | --- |
+| `Task` tool | `Agent` tool |
 | `subagent_type: generalPurpose` | `subagent_type: "general-purpose"` |
 | `poteto-agent`, `comment-sicko` | `pstack:poteto-agent`, `pstack:comment-sicko` |
-| The `model:` line in `poteto-agent`'s file | It holds a Cursor slug. Pass `model` and `effort` on every `Agent` call that spawns `pstack:poteto-agent`, mapped with the Models table, so that slug never reaches the API. |
-| `readonly: true` | `subagent_type: "Explore"`. It keeps `Bash`, so the brief also says "do not edit files", and you check `git status` afterward. |
-| `readonly: false` | `general-purpose`. It keeps the session's MCP servers. |
-| `environment: "cloud"` | `isolation: "worktree"`. Name the branch or commit the worker checks out. |
-| `environment: "local"` | Omit. |
-| `cloud_base_branch: <b>` | Tell the worker to check out `<b>` first. |
-| `run_in_background: true` | Omit. Subagents run in the background by default and notify you when they finish. |
-| `resume` | Spawn a new agent and paste the earlier result into its brief. |
-| `file_attachments` | List the paths in the brief. |
+| `readonly: true` | `subagent_type: "Explore"` with "do not edit files" in the brief |
+| `environment: "cloud"`, Cursor cloud agents | `isolation: "worktree"` |
+| `cloud_base_branch` | The brief names the branch or commit to check out first |
+| `resume` | `SendMessage` to the agent |
+| `is_background: true` (agent file) | `background: true` |
 
 ## Models
 
-| Cursor | Claude Code |
+The `Agent` tool takes `model` (`opus`, `sonnet`, `haiku`, `fable`) and `effort` (`low` to `xhigh`) as separate values, so a role value is `<model> <effort>`.
+
+| Cursor slug | This port |
 | --- | --- |
-| `claude-<family>-<version>-<effort>[-fast]`, such as `claude-opus-5-5-xhigh` | `model: "opus"` and `effort: "xhigh"`. `model` takes only `opus`, `sonnet`, `haiku`, `fable`. Drop `-fast`. |
-| A `gemini-*` or other non-Claude slug | Omit `model` so the agent runs on the session model, and say so. |
-| `auto` or `inherit-parent` | Omit `model`. |
-| The `pstack-models.mdc` rule, `~/.cursor/rules/pstack-models.mdc` | `~/.claude/rules/pstack-models.md`. Claude Code loads it into every new session, so its role lines are already in context. If they are not, read the file. If the file or the role's line is missing, use the skill's default slug. |
-| A role value `<model> <effort>`, such as `opus high` | `model: "opus"` and `effort: "high"`. |
+| `claude-opus-5-5-xhigh-fast` | `opus xhigh` |
+| `claude-opus-5-5-high-fast` | `opus high` |
+| `claude-opus-5-5-medium-fast`, `-low-fast` | `opus medium`, `opus low` |
+| `claude-fable-5-2-high` | `fable high` |
+| `gemini-4-neon-xhigh` (panel seat) | `opencode google-ai-plan/gemini-4-neon#high` |
+| `inherit-parent`, `auto` | `inherit` |
+| `-fast` | Dropped. Fast mode is a session setting in Claude Code. |
 
-## setup-pstack
+`/pstack:setup-pstack` writes `~/.claude/rules/pstack-models.md` (under `$CLAUDE_CONFIG_DIR` when set). Claude Code loads every `.md` file in that folder into each new session.
 
-Claude Code loads every `.md` file in `~/.claude/rules/` into each new session, so `setup-pstack` writes its rule there. Follow its steps with these changes:
+## OpenCode seats
 
-- Detect. The detected models are the `model` values that the `Agent` tool schema lists, each with an effort from its `effort` values. Write a real model as `<model> <effort>`, such as `opus xhigh`. The effort is the last token, so the budget step works as written.
-- Defaults. Map each default slug with the rows above: `claude-opus-5-5-xhigh-fast` is `opus xhigh`, `claude-opus-5-5-high-fast` is `opus high`, `claude-fable-5-2-high` is `fable high`, and `gemini-4-neon-xhigh` is `inherit-parent`.
-- Write. Write `~/.claude/rules/pstack-models.md` with no frontmatter, then the comment lines, the `# budget` line, and one line per role from step 5. Overwrite the whole file. Never put the role lines in `CLAUDE.md` or `AGENTS.md`.
+The review and design panels (`arena runners`, `arena cross-judge pool`, `interrogate reviewers`) keep a Gemini seat, because a second vendor's model is the point of the panel. The `Agent` tool runs only Claude models, so the seat runs through [OpenCode](https://opencode.ai):
 
-## Paths
+```
+python3 <pstack>/scripts/opencode_seat.py --model google-ai-plan/gemini-4-neon#high \
+    --dir <work dir> --brief <brief file> --out <report file> [--readonly]
+```
 
-| Cursor | Claude Code |
-| --- | --- |
-| `.cursor/skills/`, `~/.cursor/skills/` | `.claude/skills/`, `~/.claude/skills/` |
-| `~/.cursor/plugins/`, `.cursor-plugin/plugin.json` | `~/.claude/plugins/`, `.claude-plugin/plugin.json` |
-| `.cursor/rules/*.mdc`, always-applied rules | `CLAUDE.md`, or `AGENTS.md` when no `CLAUDE.md` exists. Claude Code never reads `.mdc` files. The model rule is the exception. See Models. |
-| `https://github.com/cursor/plugins/blob/main/pstack/<path>` | `<pstack>/<path>` when that file exists. The plugin ships the skills, `docs/guide/`, and `README.md`. Read the local copy and never fetch it. Give the user the URL when they need a link. |
-| Transcripts in `~/.cursor/projects/<slug>/agent-transcripts/` | `~/.claude/projects/<slug>/<session>.jsonl`. The slug is the workspace path with each `/` and `.` changed to `-`, so `/Users/you/proj` is `-Users-you-proj`. The newest `.jsonl` directly in that folder is the current session. Its `<session>/subagents/` folder holds subagent transcripts. Read only this workspace's folder. |
+- Start it with the Bash tool and `run_in_background: true`, then read `--out` when it exits. The raw event stream sits next to it as `<out>.jsonl`.
+- `--readonly` runs OpenCode's `plan` agent, which cannot edit files. Without it the `build` agent runs with `--auto`, so give the seat its own git worktree.
+- Exit 0 is a report. Exit 1 is a failed seat, with the reason in `--out`. Exit 3 is a missing `opencode`. A panel drops a failed seat and says so.
+- Setup: install OpenCode 2.x and run `opencode auth login`, choosing the "Google AI Ultra Plan" integration. `opencode models` lists the `google-ai-plan/*` models, and `#high` picks the variant.
 
 ## Cursor-only features
 
-Claude Code has no Cursor Automations, Bugbot, Cursor cloud agents, or built-in PR tool. When a step needs one, put one line in your reply, `Skipped in Claude Code: <step>. <reason>.`, then go on to the next step. Do not stop, ask, or retry. When a later step needs what the skipped step made, such as a URL or a key, leave a placeholder and name it in the line.
+When a step needs Cursor Automations, routines, webhooks, `SendToUser`, or a Cursor cloud agent's own dashboard, write one line in the reply, `Skipped in Claude Code: <step>. <reason>.`, and go on. Bugbot comments on a GitHub PR are ordinary review threads, so the Babysit playbook still triages them. Skip a step that starts or waits for Bugbot when the PR has no Bugbot check.
 
-| Cursor | Claude Code |
-| --- | --- |
-| Cursor Automations: routines, `update_state` routine calls, `api2.cursor.sh/automations` webhooks, routine wakes, and `SendToUser` secret requests | Skip with the line. |
-| Bugbot | Bugbot comments on a GitHub PR are ordinary review threads, so triage them with the forge command that the step gives. Skip a step that starts, waits for, or configures Bugbot when the PR has no Bugbot check or comment. |
-| Cursor cloud agents | `environment: "cloud"` maps to a worktree, as in Subagent fields. Skip a step that needs the cloud agent itself, such as its dashboard status or its own machine. |
-| A built-in PR tool | Use the forge command that the step gives, such as `gh pr create`. That is not a skip, so write no line. |
+## Runtime needs
+
+- `skills/poteto-mode/scripts/watch-pr/watch-pr` (Babysit playbook) runs on Bun.
+- `skills/statechart/scripts/statechart` runs on Node 22.18+ or 23.6+, Bun, or Deno.
+- `scripts/opencode_seat.py` runs on Python 3.9+.

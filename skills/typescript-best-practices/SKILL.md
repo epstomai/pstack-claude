@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # TypeScript best practices
 
+pstack skills named here live at `<pstack>/skills/<name>/SKILL.md`, where `<pstack>` is `${CLAUDE_PLUGIN_ROOT}`, and a principle named in bold is `principle-<name>`. Read a skill's file to run it, and never call the Skill tool for one. pstack skills are user-invoked only, and the user's pstack command already covers the skills it routes to.
+
 Apply the **type-system-discipline** principle skill first.
 
 | Rule | Summary |

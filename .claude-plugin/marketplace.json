@@ -1,0 +1,16 @@
+{
+  "name": "pstack-local",
+  "owner": {
+    "name": "knia"
+  },
+  "metadata": {
+    "description": "Local marketplace for the Claude Code port of pstack."
+  },
+  "plugins": [
+    {
+      "name": "pstack",
+      "source": "./",
+      "description": "Claude Code port of Cursor's pstack: poteto-mode, 22 playbooks, 24 principles, review panels with a Gemini seat through OpenCode."
+    }
+  ]
+}
